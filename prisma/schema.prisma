@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String         @id @default(cuid())
+  githubId       Int            @unique
+  login          String
+  email          String?
+  avatarUrl      String?
+  plan           Plan           @default(FREE)
+  stripeCustomer String?        @unique
+  installations  Installation[]
+  createdAt      DateTime       @default(now())
+}
+
+model Installation {
+  id              String       @id @default(cuid())
+  githubInstallId Int          @unique
+  accountLogin    String
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repos           Repository[]
+}
+
+model Repository {
+  id             String       @id @default(cuid())
+  githubRepoId   Int          @unique
+  fullName       String
+  enabled        Boolean      @default(true)
+  installationId String
+  installation   Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  reviews        Review[]
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  repoId    String
+  repo      Repository   @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  prNumber  Int
+  prTitle   String
+  prUrl     String
+  headSha   String
+  status    ReviewStatus @default(PENDING)
+  score     Int?
+  summary   String?
+  error     String?
+  findings  Finding[]
+  createdAt DateTime     @default(now())
+
+  @@unique([repoId, prNumber, headSha])
+  @@index([repoId, createdAt])
+}
+
+model Finding {
+  id          String   @id @default(cuid())
+  reviewId    String
+  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  file        String
+  line        Int?
+  category    Category
+  severity    Severity
+  title       String
+  explanation String
+  suggestion  String?
+}
+
+enum Plan {
+  FREE
+  PRO
+  TEAM
+}
+
+enum ReviewStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Category {
+  BUG
+  SECURITY
+  PERFORMANCE
+  STYLE
+  MAINTAINABILITY
+}
